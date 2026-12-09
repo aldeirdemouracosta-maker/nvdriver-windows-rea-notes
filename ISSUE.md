@@ -10,7 +10,7 @@ While cross-checking `analysis/closed-driver-621/*.md` against `kernel-wddm/src/
 documented `DRIVER_INITIALIZATION_DATA` field order (193 fields, 0x608 bytes), I found three wrong
 offsets/labels in the notes and three struct layouts in `dxgk.rs` that look inconsistent with the WDK docs.
 The notes fixes are in this repo, applied on top of `bbf9af1`:
-https://github.com/aldeirdemouracosta-maker/nvdriver-windows-rea-notes-
+https://github.com/aldeirdemouracosta-maker/nvdriver-windows-rea-notes
 (`patches/all-commits.mbox.patch`, apply with `git am`). The code items need the reference
 `nvlddmkm.sys`, which I don't have, so I'm reporting them rather than patching them.
 
