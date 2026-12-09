@@ -1,0 +1,35 @@
+From 6f5be39eac3285076d20e8b300cf4868d8057cfa Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 09:13:09 +0000
+Subject: [PATCH 2/3] analysis: correct SignalMonitoredFence to +0x480 per WDK
+ field order
+
+Microsoft's DRIVER_INITIALIZATION_DATA field order puts
+DxgkDdiSignalMonitoredFence at slot 144 (+0x480) and
+DxgkDdiNotifyFocusPresent at slot 134 (+0x430). Matches dxgk.rs.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Nn9TvWPf2tDjjnaLSndCR7
+---
+ analysis/closed-driver-621/wddm-vidmm-vidsch.md | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/analysis/closed-driver-621/wddm-vidmm-vidsch.md b/analysis/closed-driver-621/wddm-vidmm-vidsch.md
+index 452d30d..3978de7 100644
+--- a/analysis/closed-driver-621/wddm-vidmm-vidsch.md
++++ b/analysis/closed-driver-621/wddm-vidmm-vidsch.md
+@@ -26,9 +26,9 @@ All offsets verified directly from `621.47` `nvlddmkm.sys` `0x1461f2e10` (trampo
+ | `+0x380` | 112 | `DxgkDdiCreateHwQueue` | `0x1419991c0` | `0x14189a5c0` | `PAGE_K` (PASSIVE) |
+ | `+0x388` | 113 | `DxgkDdiDestroyHwQueue` | `0x1419991e0` | `0x14189ab60` | `PAGE_K` (PASSIVE) |
+ | `+0x390` | 114 | `DxgkDdiSubmitCommandToHwQueue` | `0x140e75da0` | `0x140e09d00` | `_KTEXT` (DISPATCH) |
+-| `+0x430` ⚠️ | 134 | `DxgkDdiSignalMonitoredFence` | `0x140e75d80` | `0x140e09430` | `_KTEXT` (DISPATCH) |
++| `+0x480` ⚠️ | 144 | `DxgkDdiSignalMonitoredFence` | `0x140e75d80` | `0x140e09430` | `_KTEXT` (DISPATCH) |
+ 
+-> **⚠️ Unresolved discrepancy:** this row places `DxgkDdiSignalMonitoredFence` at `+0x430` (slot 134), but `kernel-wddm/src/dxgk.rs` places it at `+0x480` (slot 144) and asserts that with `offset_of!`. Both cannot be right. Resolve by reading slot `+0x430` and slot `+0x480` of the table at `0x1461f3f70` in `621.47` `nvlddmkm.sys` and checking which one points to `0x140e09430` (the `_KTEXT` function listed here). Until confirmed, treat this offset as **unverified**.
++> **Correction (verified against Microsoft's `DRIVER_INITIALIZATION_DATA` field order, `dispmprt.h`):** this row previously read `+0x430` (slot 134). Per the WDK field order, slot 134 (`+0x430`) is `DxgkDdiNotifyFocusPresent`, and `DxgkDdiSignalMonitoredFence` is slot 144 at `+0x480`, which matches `kernel-wddm/src/dxgk.rs`. The row now uses `+0x480`. The trampoline/backing VAs (`0x140e75d80` / `0x140e09430`) are carried over unchanged from the earlier row and their pairing with this slot is **not re-verified in disassembly** (`[A]` pending): confirm by reading slot `+0x480` of the table at `0x1461f3f70` in `621.47` `nvlddmkm.sys`.
+ 
+ ---
+ 
+-- 
+2.43.0
+

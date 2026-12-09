@@ -1,0 +1,147 @@
+From efdfe8a412b920ffe6666aceec7cb115d263d737 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 09:09:51 +0000
+Subject: [PATCH 1/3] analysis: fix WDDM DDI slot labels, flag
+ SignalMonitoredFence offset
+
+Align +0x120/+0x130 names in wddm-vidpn-display.md with the WDK
+DRIVER_INITIALIZATION_DATA order used by kernel-wddm/src/dxgk.rs, and
+flag the +0x430 vs +0x480 SignalMonitoredFence discrepancy as unresolved.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Nn9TvWPf2tDjjnaLSndCR7
+---
+ analysis/closed-driver-621/wddm-vidmm-vidsch.md  | 4 +++-
+ analysis/closed-driver-621/wddm-vidpn-display.md | 5 +++--
+ 2 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/analysis/closed-driver-621/wddm-vidmm-vidsch.md b/analysis/closed-driver-621/wddm-vidmm-vidsch.md
+index b0c831d..452d30d 100644
+--- a/analysis/closed-driver-621/wddm-vidmm-vidsch.md
++++ b/analysis/closed-driver-621/wddm-vidmm-vidsch.md
+@@ -26,7 +26,9 @@ All offsets verified directly from `621.47` `nvlddmkm.sys` `0x1461f2e10` (trampo
+ | `+0x380` | 112 | `DxgkDdiCreateHwQueue` | `0x1419991c0` | `0x14189a5c0` | `PAGE_K` (PASSIVE) |
+ | `+0x388` | 113 | `DxgkDdiDestroyHwQueue` | `0x1419991e0` | `0x14189ab60` | `PAGE_K` (PASSIVE) |
+ | `+0x390` | 114 | `DxgkDdiSubmitCommandToHwQueue` | `0x140e75da0` | `0x140e09d00` | `_KTEXT` (DISPATCH) |
+-| `+0x430` | 134 | `DxgkDdiSignalMonitoredFence` | `0x140e75d80` | `0x140e09430` | `_KTEXT` (DISPATCH) |
++| `+0x430` ⚠️ | 134 | `DxgkDdiSignalMonitoredFence` | `0x140e75d80` | `0x140e09430` | `_KTEXT` (DISPATCH) |
++
++> **⚠️ Unresolved discrepancy:** this row places `DxgkDdiSignalMonitoredFence` at `+0x430` (slot 134), but `kernel-wddm/src/dxgk.rs` places it at `+0x480` (slot 144) and asserts that with `offset_of!`. Both cannot be right. Resolve by reading slot `+0x430` and slot `+0x480` of the table at `0x1461f3f70` in `621.47` `nvlddmkm.sys` and checking which one points to `0x140e09430` (the `_KTEXT` function listed here). Until confirmed, treat this offset as **unverified**.
+ 
+ ---
+ 
+diff --git a/analysis/closed-driver-621/wddm-vidpn-display.md b/analysis/closed-driver-621/wddm-vidpn-display.md
+index 1824ba4..c65ff1f 100644
+--- a/analysis/closed-driver-621/wddm-vidpn-display.md
++++ b/analysis/closed-driver-621/wddm-vidpn-display.md
+@@ -12,9 +12,9 @@
+ | `+0x040` | 8 | `DxgkDdiQueryChildRelations` | `0x141998b60` | `0x141988f00` | `PAGE_K` (PASSIVE) |
+ | `+0x048` | 9 | `DxgkDdiQueryChildStatus` | `0x141998b70` | `0x141989240` | `PAGE_K` (PASSIVE) |
+ | `+0x050` | 10 | `DxgkDdiQueryDeviceDescriptor` | `0x141998b80` | `0x141989600` | `PAGE_K` (PASSIVE) |
+-| `+0x120` | 36 | `DxgkDdiRecommendFunctionalVidPn` | `0x141998f40` | `0x141891550` | `PAGE_K` (PASSIVE) |
++| `+0x120` | 36 | `DxgkDdiQueryCurrentFence` ⚠️ | `0x141998f40` | `0x141891550` | `PAGE_K` (PASSIVE) |
+ | `+0x128` | 37 | `DxgkDdiIsSupportedVidPn` | `0x141998ea0` | `0x14188ed70` | `PAGE_K` (PASSIVE) |
+-| `+0x130` | 38 | `DxgkDdiRecommendMonitorModes` | `0x141998f80` | `0x141892090` | `PAGE_K` (PASSIVE) |
++| `+0x130` | 38 | `DxgkDdiRecommendFunctionalVidPn` ⚠️ | `0x141998f80` | `0x141892090` | `PAGE_K` (PASSIVE) |
+ | `+0x138` | 39 | `DxgkDdiEnumVidPnCofuncModality` | `0x141998e00` | `0x14188cdb0` | `PAGE_K` (PASSIVE) |
+ | `+0x140` | 40 | `DxgkDdiSetVidPnSourceAddress` | `0x140e75d20` | `0x140e077f0` | `_KTEXT` (DIRQL/DISPATCH) |
+ | `+0x148` | 41 | `DxgkDdiSetVidPnSourceVisibility` | `0x141999110` | `0x1418982d0` | `PAGE_K` (PASSIVE) |
+@@ -26,6 +26,7 @@
+ | `+0x348` | 105 | `DxgkDdiSetVidPnSourceAddressWithMultiPlaneOverlay3` | `0x140e75d30` | `0x140e07d90` | `_KTEXT` (DIRQL/DISPATCH) |
+ | `+0x4c8` | 153 | `DxgkDdiControlInterrupt3` | `0x141998cd0` | `0x141889720` | `PAGE_K` (PASSIVE) |
+ 
++> **Correction (cross-check against `kernel-wddm/src/dxgk.rs`):** earlier revisions of this table labeled `+0x120` as `RecommendFunctionalVidPn` and `+0x130` as `RecommendMonitorModes`. Those labels were shifted by one slot relative to the WDK `DRIVER_INITIALIZATION_DATA` order (`QueryCurrentFence` `+0x120`, `IsSupportedVidPn` `+0x128`, `RecommendFunctionalVidPn` `+0x130`, `EnumVidPnCofuncModality` `+0x138`, ..., `RecommendMonitorModes` `+0x160`, `RecommendVidPnTopology` `+0x168`). Rows marked ⚠️ now follow the WDK order. The offsets and backing VAs are unchanged; the VA-to-name pairing for these two rows is **inferred from WDK order, not re-verified in disassembly** (`[A]` pending). Confirm by inspecting the callee at `0x141891550` / `0x141892090`.
+ ---
+ 
+ ## 2. Key WDK `DXGKARG_*` Display Structures (`d3dkmddi.h`)
+-- 
+2.43.0
+
+
+From 6f5be39eac3285076d20e8b300cf4868d8057cfa Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 09:13:09 +0000
+Subject: [PATCH 2/3] analysis: correct SignalMonitoredFence to +0x480 per WDK
+ field order
+
+Microsoft's DRIVER_INITIALIZATION_DATA field order puts
+DxgkDdiSignalMonitoredFence at slot 144 (+0x480) and
+DxgkDdiNotifyFocusPresent at slot 134 (+0x430). Matches dxgk.rs.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Nn9TvWPf2tDjjnaLSndCR7
+---
+ analysis/closed-driver-621/wddm-vidmm-vidsch.md | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/analysis/closed-driver-621/wddm-vidmm-vidsch.md b/analysis/closed-driver-621/wddm-vidmm-vidsch.md
+index 452d30d..3978de7 100644
+--- a/analysis/closed-driver-621/wddm-vidmm-vidsch.md
++++ b/analysis/closed-driver-621/wddm-vidmm-vidsch.md
+@@ -26,9 +26,9 @@ All offsets verified directly from `621.47` `nvlddmkm.sys` `0x1461f2e10` (trampo
+ | `+0x380` | 112 | `DxgkDdiCreateHwQueue` | `0x1419991c0` | `0x14189a5c0` | `PAGE_K` (PASSIVE) |
+ | `+0x388` | 113 | `DxgkDdiDestroyHwQueue` | `0x1419991e0` | `0x14189ab60` | `PAGE_K` (PASSIVE) |
+ | `+0x390` | 114 | `DxgkDdiSubmitCommandToHwQueue` | `0x140e75da0` | `0x140e09d00` | `_KTEXT` (DISPATCH) |
+-| `+0x430` ⚠️ | 134 | `DxgkDdiSignalMonitoredFence` | `0x140e75d80` | `0x140e09430` | `_KTEXT` (DISPATCH) |
++| `+0x480` ⚠️ | 144 | `DxgkDdiSignalMonitoredFence` | `0x140e75d80` | `0x140e09430` | `_KTEXT` (DISPATCH) |
+ 
+-> **⚠️ Unresolved discrepancy:** this row places `DxgkDdiSignalMonitoredFence` at `+0x430` (slot 134), but `kernel-wddm/src/dxgk.rs` places it at `+0x480` (slot 144) and asserts that with `offset_of!`. Both cannot be right. Resolve by reading slot `+0x430` and slot `+0x480` of the table at `0x1461f3f70` in `621.47` `nvlddmkm.sys` and checking which one points to `0x140e09430` (the `_KTEXT` function listed here). Until confirmed, treat this offset as **unverified**.
++> **Correction (verified against Microsoft's `DRIVER_INITIALIZATION_DATA` field order, `dispmprt.h`):** this row previously read `+0x430` (slot 134). Per the WDK field order, slot 134 (`+0x430`) is `DxgkDdiNotifyFocusPresent`, and `DxgkDdiSignalMonitoredFence` is slot 144 at `+0x480`, which matches `kernel-wddm/src/dxgk.rs`. The row now uses `+0x480`. The trampoline/backing VAs (`0x140e75d80` / `0x140e09430`) are carried over unchanged from the earlier row and their pairing with this slot is **not re-verified in disassembly** (`[A]` pending): confirm by reading slot `+0x480` of the table at `0x1461f3f70` in `621.47` `nvlddmkm.sys`.
+ 
+ ---
+ 
+-- 
+2.43.0
+
+
+From 15822b8e367650f2c4c4ab08a078ca0dc3027ce4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 10:09:46 +0000
+Subject: [PATCH 3/3] analysis: fix DXGKRNL_INTERFACE callback offsets, flag
+ struct layout doubts
+
+NotifyInterrupt/NotifyDpc are at +0x80/+0x88 (matches dispmprt.h and
+dxgk.rs). Mark SubmitCommandToHwQueue and Map/UnmapCpuHostAperture
+layouts as unverified against WDK doc field order.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Nn9TvWPf2tDjjnaLSndCR7
+---
+ analysis/closed-driver-621/wddm-vidmm-vidsch.md | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/analysis/closed-driver-621/wddm-vidmm-vidsch.md b/analysis/closed-driver-621/wddm-vidmm-vidsch.md
+index 3978de7..9fcd25a 100644
+--- a/analysis/closed-driver-621/wddm-vidmm-vidsch.md
++++ b/analysis/closed-driver-621/wddm-vidmm-vidsch.md
+@@ -40,8 +40,9 @@ Verified from `0x14198a420` -> `0x1418b0910` -> `0x1418c1820`:
+   - `+0x00`: `Size: u32`, `+0x04`: `Version: u32`, `+0x08`: `DeviceHandle: HANDLE`
+   - `+0x18`: `DxgkCbGetDeviceInformation(DeviceHandle, PDXGK_DEVICE_INFO) -> NTSTATUS`
+   - `+0x30`: `DxgkCbQueueDpc(DeviceHandle) -> BOOLEAN`
+-  - `+0x60`: `DxgkCbNotifyInterrupt(DeviceHandle, PDXGKARGCB_NOTIFY_INTERRUPT_DATA)`
+-  - `+0x68`: `DxgkCbNotifyDpc(DeviceHandle)`
++  - `+0x80`: `DxgkCbNotifyInterrupt(DeviceHandle, PDXGKARGCB_NOTIFY_INTERRUPT_DATA)`
++  - `+0x88`: `DxgkCbNotifyDpc(DeviceHandle)`
++  - *Correction:* earlier revisions listed these at `+0x60` / `+0x68`. Per the WDK `dispmprt.h` x64 layout, `+0x60` is `DxgkCbIsDevicePresent`; `NotifyInterrupt` / `NotifyDpc` follow `GetHandleData` (`+0x68`), `GetHandleParent` (`+0x70`) and `EnumHandleChildren` (`+0x78`). Matches `kernel-wddm/src/dxgk.rs` (`DxgkInterface`).
+ - `DXGK_DEVICE_INFO` (`0x50` bytes):
+   - `+0x00`: `MiniportDeviceContext: PVOID`
+   - `+0x08`: `PhysicalDeviceObject: PDEVICE_OBJECT`
+@@ -56,4 +57,15 @@ Verified from `0x14198a420` -> `0x1418b0910` -> `0x1418c1820`:
+ 
+ Disassembly at `0x140e09d77..0x140e09dac` confirms `DXGKARG_SUBMITCOMMANDTOHWQUEUE` field offsets:
+ - `+0x00`: `hHwQueue: HANDLE` (first parameter `rcx` in `DxgkDdiSubmitCommandToHwQueue` is `hHwQueue`, or `rdx` arg carries `DmaBufferVirtualAddress` at `+0x08`, `DmaBufferSize` at `+0x10`, `DmaBufferPrivateData` at `+0x20`).
++> **⚠️ Unverified vs. WDK docs:** Microsoft's `DXGKARG_SUBMITCOMMANDTOHWQUEUE` field order is `hHwQueue`, `HwQueueProgressFenceId`, `DmaBufferVirtualAddress`, `DmaBufferSize`, `DmaBufferPrivateDataSize`, `pDmaBufferPrivateData`, `Flags`, ... With natural x64 alignment that gives `HwQueueProgressFenceId` `+0x08`, `DmaBufferVirtualAddress` `+0x10`, `DmaBufferSize` `+0x18`, `DmaBufferPrivateDataSize` `+0x1c`, `pDmaBufferPrivateData` `+0x20`. Only `pDmaBufferPrivateData` agrees with the offsets above (and with `DxgkArgSubmitCommandToHwQueue` in `kernel-wddm/src/dxgk.rs`, which also puts the fence id at `+0x28`). The disassembly offsets above have not been re-checked; confirm at `0x140e09d77..0x140e09dac` before relying on `+0x08` / `+0x10`. Field types in this comparison are inferred (docs give order only).
++
+ - `DxgkDdiBuildPagingBuffer` (`0x141887710`) checks `[rdx + 0x128]` (operation-specific handle / `hAllocation`) and dispatches `DXGK_OPERATION_UPDATE_PAGE_TABLE` (`11`), `DXGK_OPERATION_TRANSFER_VIRTUAL` (`13`), and `DXGK_OPERATION_FILL_VIRTUAL` (`14`).
++
++## 4. Open questions from the struct-offset cross-check (`[A]`, pending disassembly)
++
++Compared `kernel-wddm/src/dxgk.rs` against Microsoft's WDK documentation field order (types inferred; unions flattened in the docs):
++
++- **`DXGKARG_MAPCPUHOSTAPERTURE`:** docs order is `hAllocation`, `SegmentId`, `PhysicalAdapterIndex`, `NumberOfPages`, `pCpuHostAperturePages` (`+0x10`), `pMemorySegmentPages` (`+0x18`). `DxgkArgMapCpuHostAperture` names the `+0x10` field `p_pages` and the `+0x18` field `p_cpu_host_aperture_pages`, and `dxgk_ddi_map_cpu_host_aperture` reads its first page index from the `+0x18` field. The names look swapped relative to the docs; confirm which array `0x14188f320` reads.
++- **`DXGKARG_UNMAPCPUHOSTAPERTURE`:** docs order is `NumberOfPages`, `pCpuHostAperturePages` (`+0x08`), `SegmentId`, `PhysicalAdapterIndex`. The Rust struct has `physical_adapter_index` at `+0x04` and no `SegmentId`.
++- **`DXGKARG_SETROOTPAGETABLE`:** docs list only `hContext`, `Address`, `NumEntries`; the Rust struct splits `Address` into `segment_id` + `segment_offset`. May be a nested struct; not resolvable from the docs.
++
+-- 
+2.43.0
+
