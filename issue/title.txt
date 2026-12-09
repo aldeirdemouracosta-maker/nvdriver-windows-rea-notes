@@ -1,0 +1,1 @@
+`analysis/`: WDDM DDI offsets in notes disagree with WDK order; 3 struct layouts in dxgk.rs worth checking against nvlddmkm.sys
