@@ -8,6 +8,8 @@ contém só as notas e os patches. O código do driver fica no projeto original.
 Base: commit `bbf9af1` do projeto original. Licença MIT do projeto original mantida (`LICENSE`).
 Nenhum binário, firmware ou código descompilado da NVIDIA está incluído.
 
+Issue aberto no projeto original: [nvdriver/nvdriver-windows#51](https://github.com/nvdriver/nvdriver-windows/issues/51)
+
 ## O que foi corrigido
 
 Conferência cruzada entre as notas, o código Rust (`kernel-wddm/src/dxgk.rs`) e a ordem dos campos de
